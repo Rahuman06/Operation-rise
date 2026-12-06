@@ -12,7 +12,7 @@ interface ConfirmDialogProps {
 export function ConfirmDialog({
   title,
   message,
-  confirmLabel = 'Delete',
+  confirmLabel = 'Confirm',
   onCancel,
   onConfirm,
 }: ConfirmDialogProps) {
@@ -28,24 +28,24 @@ export function ConfirmDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/40 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="confirm-dialog-title"
       onClick={onCancel}
     >
       <div
-        className="w-full max-w-sm bg-white border border-zinc-200 rounded-xl overflow-hidden"
+        className="w-full max-w-sm bg-zinc-900 border border-zinc-800 rounded-xl overflow-hidden shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between px-5 py-4 border-b border-zinc-200">
-          <h2 id="confirm-dialog-title" className="text-base font-semibold text-zinc-900">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-zinc-800">
+          <h2 id="confirm-dialog-title" className="text-base font-semibold text-zinc-100">
             {title}
           </h2>
           <button
             type="button"
             onClick={onCancel}
-            className="p-1 rounded-md text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100"
+            className="p-1 rounded-md text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800"
             aria-label="Cancel"
           >
             <X className="w-4 h-4" />
@@ -53,20 +53,20 @@ export function ConfirmDialog({
         </div>
 
         <div className="p-5">
-          <p className="text-sm text-zinc-600 leading-relaxed">{message}</p>
+          <p className="text-sm text-zinc-300 leading-relaxed">{message}</p>
 
           <div className="mt-5 flex items-center justify-end gap-2">
             <button
               type="button"
               onClick={onCancel}
-              className="px-3.5 py-2 rounded-md border border-zinc-200 text-sm font-medium text-zinc-700 hover:bg-zinc-50"
+              className="px-3.5 py-2 rounded-md border border-zinc-700 text-sm font-medium text-zinc-300 hover:bg-zinc-800"
             >
               Cancel
             </button>
             <button
               type="button"
               onClick={onConfirm}
-              className="px-4 py-2 rounded-md bg-zinc-900 text-white text-sm font-medium hover:bg-zinc-800"
+              className="px-4 py-2 rounded-md bg-emerald-500 text-zinc-950 text-sm font-semibold hover:bg-emerald-400"
             >
               {confirmLabel}
             </button>

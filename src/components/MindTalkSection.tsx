@@ -1,59 +1,100 @@
 import { useState } from 'react';
-import { ArrowLeft, Pencil, Plus, Trash2 } from 'lucide-react';
+import {
+  ArrowLeft,
+  Calendar,
+  Layers,
+  Pencil,
+  Plus,
+  Trash2,
+} from 'lucide-react';
 import { SYSTEM_META } from '../data/templates';
-import type { Iteration, MindTalkProject } from '../types/tracker';
+import type {
+  Iteration,
+  MindTalkProject,
+  RewardClaimRecord,
+  WorkflowTemplate,
+  XpConfig,
+} from '../types/tracker';
+import { formatShortDate } from '../utils/date';
 import { computeProgressSummary } from '../utils/progress';
+import { getNextMindTalkVideoId } from '../utils/storage';
 import { ConfirmDialog } from './ConfirmDialog';
 import { IterationDetailModal } from './IterationDetailModal';
 import { IterationList } from './IterationList';
 import { ProgressBlock } from './ProgressBlock';
 import { ProjectFormModal } from './ProjectFormModal';
 import { ProjectSummaryCard } from './ProjectSummaryCard';
+import { TemplateManagerModal } from './TemplateManagerModal';
 
 interface MindTalkSectionProps {
   projects: MindTalkProject[];
+  templates: WorkflowTemplate[];
+  xpConfig: XpConfig;
+  rewardLedger: Record<string, RewardClaimRecord>;
   selectedProjectId: string | null;
   onSelectProject: (id: string | null) => void;
   onCreateProject: (values: {
     videoId: string;
     title: string;
     description: string;
+    category: string;
+    targetDate: string;
+    templateId?: string;
   }) => void;
   onEditProject: (
     projectId: string,
-    values: { videoId: string; title: string; description: string }
+    values: {
+      videoId: string;
+      title: string;
+      description: string;
+      category: string;
+      targetDate: string;
+    }
   ) => void;
   onDeleteProject: (projectId: string) => void;
+  onChangeIterations: (projectId: string, nextIterations: Iteration[]) => void;
   onUpdateIteration: (projectId: string, updated: Iteration) => void;
+  onSaveTemplates: (updatedForSystem: WorkflowTemplate[]) => void;
 }
 
 export function MindTalkSection({
   projects,
+  templates,
+  xpConfig,
+  rewardLedger,
   selectedProjectId,
   onSelectProject,
   onCreateProject,
   onEditProject,
   onDeleteProject,
+  onChangeIterations,
   onUpdateIteration,
+  onSaveTemplates,
 }: MindTalkSectionProps) {
   const [formState, setFormState] = useState<
     | { mode: 'create' }
     | { mode: 'edit'; project: MindTalkProject }
     | null
   >(null);
+  const [showTemplates, setShowTemplates] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<MindTalkProject | null>(null);
   const [activeIterationId, setActiveIterationId] = useState<string | null>(null);
 
+  const systemTemplates = templates.filter((t) => t.system === 'mindtalk');
   const selectedProject =
     projects.find((p) => p.id === selectedProjectId) ?? null;
-
   const activeIteration =
     selectedProject?.iterations.find((i) => i.id === activeIterationId) ?? null;
 
   const meta = SYSTEM_META.mindtalk;
 
   if (selectedProject) {
-    const summary = computeProgressSummary(selectedProject.iterations);
+    const summary = computeProgressSummary(
+      selectedProject.iterations,
+      xpConfig,
+      rewardLedger,
+      `video_complete:${selectedProject.id}`
+    );
 
     return (
       <section aria-labelledby="mindtalk-project-heading" className="space-y-6">
@@ -64,10 +105,10 @@ export function MindTalkSection({
               setActiveIterationId(null);
               onSelectProject(null);
             }}
-            className="inline-flex items-center gap-1.5 text-sm text-zinc-600 hover:text-zinc-900 self-start"
+            className="inline-flex items-center gap-1.5 text-sm text-zinc-400 hover:text-zinc-100 self-start"
           >
             <ArrowLeft className="w-4 h-4" />
-            All Video Projects
+            All Video Missions
           </button>
 
           <div className="flex items-center gap-2">
@@ -76,15 +117,15 @@ export function MindTalkSection({
               onClick={() =>
                 setFormState({ mode: 'edit', project: selectedProject })
               }
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-zinc-200 text-xs font-medium text-zinc-700 hover:bg-zinc-50"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-zinc-700 bg-zinc-900 text-xs font-medium text-zinc-200 hover:bg-zinc-800"
             >
               <Pencil className="w-3.5 h-3.5" />
-              Edit Project
+              Edit Video
             </button>
             <button
               type="button"
               onClick={() => setDeleteTarget(selectedProject)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-zinc-200 text-xs font-medium text-zinc-700 hover:bg-zinc-50"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-zinc-700 bg-zinc-900 text-xs font-medium text-zinc-200 hover:text-red-400 hover:bg-zinc-800"
             >
               <Trash2 className="w-3.5 h-3.5" />
               Delete
@@ -93,17 +134,26 @@ export function MindTalkSection({
         </div>
 
         <div>
-          <div className="text-xs font-mono uppercase tracking-wider text-zinc-500">
-            {meta.name} — {selectedProject.videoId}
+          <div className="flex flex-wrap items-center gap-2 text-xs font-mono uppercase tracking-wider text-zinc-400">
+            <span className="text-emerald-400">
+              {meta.name} — {selectedProject.videoId}
+            </span>
+            <span>· {selectedProject.category}</span>
+            {selectedProject.targetDate && (
+              <span className="inline-flex items-center gap-1 text-zinc-300">
+                · <Calendar className="w-3 h-3" /> Target{' '}
+                {formatShortDate(selectedProject.targetDate)}
+              </span>
+            )}
           </div>
           <h2
             id="mindtalk-project-heading"
-            className="text-2xl font-semibold text-zinc-900 mt-1"
+            className="text-2xl font-semibold text-zinc-100 mt-1"
           >
             {selectedProject.title}
           </h2>
           {selectedProject.description && (
-            <p className="text-sm text-zinc-600 mt-1">
+            <p className="text-sm text-zinc-400 mt-1">
               {selectedProject.description}
             </p>
           )}
@@ -116,13 +166,19 @@ export function MindTalkSection({
 
         <IterationList
           iterations={selectedProject.iterations}
+          xpConfig={xpConfig}
           onSelectIteration={(iter) => setActiveIterationId(iter.id)}
+          onChangeIterations={(next) =>
+            onChangeIterations(selectedProject.id, next)
+          }
         />
 
         {activeIteration && (
           <IterationDetailModal
             iteration={activeIteration}
             contextLabel={`${meta.name} · ${selectedProject.videoId}`}
+            xpConfig={xpConfig}
+            rewardClaim={rewardLedger[`iter:${activeIteration.id}`]}
             onClose={() => setActiveIterationId(null)}
             onUpdate={(updated) =>
               onUpdateIteration(selectedProject.id, updated)
@@ -137,12 +193,16 @@ export function MindTalkSection({
             initialVideoId={formState.project.videoId}
             initialTitle={formState.project.title}
             initialDescription={formState.project.description}
+            initialCategory={formState.project.category}
+            initialTargetDate={formState.project.targetDate}
             onClose={() => setFormState(null)}
             onSubmit={(values) => {
               onEditProject(formState.project.id, {
                 videoId: values.videoId ?? formState.project.videoId,
                 title: values.title,
                 description: values.description,
+                category: values.category,
+                targetDate: values.targetDate,
               });
               setFormState(null);
             }}
@@ -151,8 +211,9 @@ export function MindTalkSection({
 
         {deleteTarget && (
           <ConfirmDialog
-            title="Delete Video Project"
-            message={`Delete "${deleteTarget.videoId} — ${deleteTarget.title}"? All 15 iterations, notes, and evidence links for this video will be permanently removed.`}
+            title="Delete Video Mission"
+            message={`Delete "${deleteTarget.videoId} — ${deleteTarget.title}"? Its workflow and notes will be removed (historical XP earned remains preserved).`}
+            confirmLabel="Delete"
             onCancel={() => setDeleteTarget(null)}
             onConfirm={() => {
               onDeleteProject(deleteTarget.id);
@@ -169,40 +230,52 @@ export function MindTalkSection({
     <section aria-labelledby="mindtalk-heading" className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <div className="text-xs font-mono uppercase tracking-wider text-zinc-500">
-            Section {meta.code}
+          <div className="text-xs font-mono uppercase tracking-wider text-emerald-400">
+            Mission {meta.code}
           </div>
           <h2
             id="mindtalk-heading"
-            className="text-2xl font-semibold text-zinc-900 mt-0.5"
+            className="text-2xl font-semibold text-zinc-100 mt-0.5"
           >
             {meta.name}
           </h2>
-          <p className="text-sm text-zinc-500 mt-0.5">{meta.subtitle}</p>
+          <p className="text-sm text-zinc-400 mt-0.5">
+            {meta.subtitle} — {meta.focus}
+          </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setFormState({ mode: 'create' })}
-          className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-md bg-zinc-900 text-white text-sm font-medium hover:bg-zinc-800 transition-colors self-start sm:self-auto"
-        >
-          <Plus className="w-4 h-4" />
-          New Video Project
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setShowTemplates(true)}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md border border-zinc-700 bg-zinc-900 text-xs sm:text-sm font-medium text-zinc-200 hover:bg-zinc-800 transition-colors"
+          >
+            <Layers className="w-4 h-4 text-emerald-400" />
+            Manage Templates
+          </button>
+          <button
+            type="button"
+            onClick={() => setFormState({ mode: 'create' })}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-emerald-500 text-zinc-950 text-xs sm:text-sm font-semibold hover:bg-emerald-400 transition-colors"
+          >
+            <Plus className="w-4 h-4" />
+            New Video Mission
+          </button>
+        </div>
       </div>
 
       {projects.length === 0 ? (
-        <div className="border border-dashed border-zinc-300 rounded-lg p-8 text-center">
-          <p className="text-sm text-zinc-600">
-            No video projects yet. Create your first project to track its 15 production iterations.
+        <div className="border border-dashed border-zinc-800 rounded-xl p-8 text-center">
+          <p className="text-sm text-zinc-400">
+            No video missions yet. Create your first video to launch its workflow.
           </p>
           <button
             type="button"
             onClick={() => setFormState({ mode: 'create' })}
-            className="mt-4 inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-zinc-900 text-white text-sm font-medium hover:bg-zinc-800"
+            className="mt-4 inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-emerald-500 text-zinc-950 text-sm font-semibold hover:bg-emerald-400"
           >
             <Plus className="w-4 h-4" />
-            Create Video Project
+            Create Video Mission
           </button>
         </div>
       ) : (
@@ -213,7 +286,13 @@ export function MindTalkSection({
               code={project.videoId}
               title={project.title}
               description={project.description}
+              category={project.category}
+              createdAt={project.createdAt}
+              targetDate={project.targetDate}
               iterations={project.iterations}
+              xpConfig={xpConfig}
+              rewardLedger={rewardLedger}
+              projectBonusKey={`video_complete:${project.id}`}
               onOpen={() => onSelectProject(project.id)}
               onEdit={() => setFormState({ mode: 'edit', project })}
               onDelete={() => setDeleteTarget(project)}
@@ -226,6 +305,8 @@ export function MindTalkSection({
         <ProjectFormModal
           mode={formState.mode}
           kind="mindtalk"
+          templates={systemTemplates}
+          defaultVideoId={getNextMindTalkVideoId(projects)}
           initialVideoId={
             formState.mode === 'edit' ? formState.project.videoId : ''
           }
@@ -235,19 +316,30 @@ export function MindTalkSection({
           initialDescription={
             formState.mode === 'edit' ? formState.project.description : ''
           }
+          initialCategory={
+            formState.mode === 'edit' ? formState.project.category : 'Core Series'
+          }
+          initialTargetDate={
+            formState.mode === 'edit' ? formState.project.targetDate : ''
+          }
           onClose={() => setFormState(null)}
           onSubmit={(values) => {
             if (formState.mode === 'create') {
               onCreateProject({
-                videoId: values.videoId ?? '',
+                videoId: values.videoId ?? getNextMindTalkVideoId(projects),
                 title: values.title,
                 description: values.description,
+                category: values.category,
+                targetDate: values.targetDate,
+                templateId: values.templateId,
               });
             } else {
               onEditProject(formState.project.id, {
                 videoId: values.videoId ?? formState.project.videoId,
                 title: values.title,
                 description: values.description,
+                category: values.category,
+                targetDate: values.targetDate,
               });
             }
             setFormState(null);
@@ -255,10 +347,20 @@ export function MindTalkSection({
         />
       )}
 
+      {showTemplates && (
+        <TemplateManagerModal
+          system="mindtalk"
+          templates={templates}
+          onClose={() => setShowTemplates(false)}
+          onSaveTemplates={onSaveTemplates}
+        />
+      )}
+
       {deleteTarget && (
         <ConfirmDialog
-          title="Delete Video Project"
-          message={`Delete "${deleteTarget.videoId} — ${deleteTarget.title}"? All 15 iterations, notes, and evidence links for this video will be permanently removed.`}
+          title="Delete Video Mission"
+          message={`Delete "${deleteTarget.videoId} — ${deleteTarget.title}"? Its workflow and notes will be removed (historical XP earned remains preserved).`}
+          confirmLabel="Delete"
           onCancel={() => setDeleteTarget(null)}
           onConfirm={() => {
             onDeleteProject(deleteTarget.id);

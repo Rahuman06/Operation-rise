@@ -3,12 +3,28 @@
 @layer base {
   html {
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-    color: #18181b;
-    background-color: #ffffff;
+    color: #f4f4f5;
+    background-color: #09090b;
+    color-scheme: dark;
   }
 
   button:not(:disabled),
   [role="button"]:not([aria-disabled="true"]) {
     cursor: pointer;
   }
+}
+
+@keyframes riseFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-rise-event {
+  animation: riseFadeIn 0.22s ease-out forwards;
 }
